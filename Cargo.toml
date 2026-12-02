@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 brep-protocol = "2.0.1"
-# https://github.com/rvdende/cadrs/releases/tag/v0.2.10, with `VERSION` in src/cadrs.rs.
-cadrs_kernel = { git = "https://github.com/rvdende/cadrs", rev = "066602cb" }
+# cadrs 0.2.10 plus main and the fix for rvdende/cadrs#410 (branch issue-410-fillet-beside-chamfer),
+# with `VERSION` in src/cadrs.rs.
+cadrs_kernel = { git = "https://github.com/rvdende/cadrs", rev = "747fd1cd5198ab9910814725bf3a847e11e4029c" }
 nalgebra = { version = "0.35", default-features = false, features = ["std"] }
