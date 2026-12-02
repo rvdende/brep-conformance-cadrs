@@ -58,7 +58,7 @@ dependencies = [
 [[package]]
 name = "cadrs_kernel"
 version = "0.2.10"
-source = "git+https://github.com/rvdende/cadrs?rev=747fd1cd5198ab9910814725bf3a847e11e4029c#747fd1cd5198ab9910814725bf3a847e11e4029c"
+source = "git+https://github.com/rvdende/cadrs?rev=b336e1912b7b4568ed6f48789374e23d5e2ed018#b336e1912b7b4568ed6f48789374e23d5e2ed018"
 dependencies = [
  "nalgebra",
  "rayon",
