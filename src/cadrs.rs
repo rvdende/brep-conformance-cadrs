@@ -15,8 +15,8 @@ use cadrs_kernel::{
 };
 use nalgebra::{Matrix3, Point2, Point3, Unit, Vector3};
 
-/// https://github.com/rvdende/cadrs/releases/tag/v0.2.10, the `cadrs_kernel` rev in Cargo.toml.
-const VERSION: &str = "0.2.10";
+/// https://github.com/rvdende/cadrs/releases/tag/v0.2.11, the `cadrs_kernel` rev in Cargo.toml.
+const VERSION: &str = "0.2.11";
 
 /// The contract's linear tolerance ε, mm: a point names the edge or face within `10·ε` of it.
 const EPS: f64 = 1e-7;
@@ -210,8 +210,10 @@ fn locate(k: &DefaultKernel, b: BodyId, p: model::Vec3) -> Result<DistanceLocati
     Ok(r.b_at)
 }
 
-/// The edge each point lies on: the edges the kernel's distance query puts within `10·ε` of it.
-/// A seam, where a closed face meets itself, is not an edge of the solid.
+/// The edge each point lies on: the nearest edge by the kernel's distance query, within `10·ε` of
+/// it. A seam, where a closed face meets itself, is not an edge of the solid. Where the solid
+/// touches itself along an edge, cadrs may keep that edge as several edges running one along
+/// another; they are one edge of the solid, so the adapter passes the nearest and cadrs answers.
 fn edges_at(k: &DefaultKernel, b: BodyId, points: &[model::Vec3]) -> Result<Vec<EdgeId>, Refusal> {
     let edges: Vec<EdgeId> = k
         .edges(b)
@@ -223,23 +225,18 @@ fn edges_at(k: &DefaultKernel, b: BodyId, points: &[model::Vec3]) -> Result<Vec<
     points
         .iter()
         .map(|&p| {
-            let mut on = Vec::new();
+            let mut nearest: Option<(EdgeId, f64)> = None;
             for &e in &edges {
                 let r = k
                     .min_distance(&DistanceTarget::Point(p3(p)), &DistanceTarget::Edge(b, e))
                     .map_err(refusal)?;
-                if r.distance <= 10.0 * EPS {
-                    on.push(e);
+                if r.distance <= 10.0 * EPS && nearest.is_none_or(|(_, d)| r.distance < d) {
+                    nearest = Some((e, r.distance));
                 }
             }
-            match on[..] {
-                [e] => Ok(e),
-                [] => Err(Refusal::invalid(format!("no edge passes through {p:?}"))),
-                _ => Err(Refusal::invalid(format!(
-                    "{p:?} is a vertex of {} edges, not a point of one",
-                    on.len()
-                ))),
-            }
+            nearest
+                .map(|(e, _)| e)
+                .ok_or_else(|| Refusal::invalid(format!("no edge passes through {p:?}")))
         })
         .collect()
 }
