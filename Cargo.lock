@@ -53,12 +53,13 @@ dependencies = [
  "brep-protocol",
  "cadrs_kernel",
  "nalgebra",
+ "serde_json",
 ]
 
 [[package]]
 name = "cadrs_kernel"
 version = "0.2.13-beta"
-source = "git+https://github.com/netrondev/cadrs?rev=8777bde8bdf90b183614ae4f759395d765906ac0#8777bde8bdf90b183614ae4f759395d765906ac0"
+source = "git+https://github.com/netrondev/cadrs?rev=eb87c8359e16604ba04fb82a7ea882524ee785fe#eb87c8359e16604ba04fb82a7ea882524ee785fe"
 dependencies = [
  "nalgebra",
  "rayon",

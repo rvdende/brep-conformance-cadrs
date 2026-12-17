@@ -15,8 +15,8 @@ use cadrs_kernel::{
 };
 use nalgebra::{Matrix3, Point2, Point3, Unit, Vector3};
 
-/// netrondev/cadrs brep-conformance-3.0.2 at 8777bde8, the `cadrs_kernel` rev in Cargo.toml.
-const VERSION: &str = "0.2.13-beta+8777bde8";
+/// netrondev/cadrs brep-conformance-3.0.2 at eb87c835, the `cadrs_kernel` rev in Cargo.toml.
+const VERSION: &str = "0.2.13-beta+eb87c835";
 
 /// The contract's linear tolerance ε, mm: a point names the edge or face within `10·ε` of it.
 const EPS: f64 = 1e-7;
@@ -865,14 +865,20 @@ impl Kernel for Cadrs {
         }
         let b = body(s)?;
         self.with(|k| {
-            let laws: Vec<FilletLaw> = edges_at(k, b, edges)?
-                .into_iter()
-                .zip(radii)
-                .map(|(edge, &r)| FilletLaw {
-                    edge,
-                    radii: vec![(0.0, r), (1.0, r)],
-                })
-                .collect();
+            // Each point's chain at its radius (an edge split for nothing, as at a sphere's
+            // seam, is one edge of the chain), the first point's radius for an edge two chains
+            // share.
+            let mut laws: Vec<FilletLaw> = Vec::new();
+            for (edge, &r) in edges_at(k, b, edges)?.into_iter().zip(radii) {
+                for e in k.tangent_chain(b, edge).map_err(refusal)? {
+                    if !laws.iter().any(|l| l.edge == e) {
+                        laws.push(FilletLaw {
+                            edge: e,
+                            radii: vec![(0.0, r), (1.0, r)],
+                        });
+                    }
+                }
+            }
             solid(k.fillet_variable(b, &laws, true))
         })
     }

@@ -8,6 +8,9 @@ publish = false
 
 [dependencies]
 brep-protocol = "2.0.1"
-# netrondev/cadrs branch brep-conformance-3.0.2 at 8777bde8 (0.2.13-beta), with `VERSION` in src/cadrs.rs.
-cadrs_kernel = { git = "https://github.com/netrondev/cadrs", rev = "8777bde8bdf90b183614ae4f759395d765906ac0" }
+# netrondev/cadrs branch brep-conformance-3.0.2 at eb87c835 (0.2.13-beta), with `VERSION` in src/cadrs.rs.
+cadrs_kernel = { git = "https://github.com/netrondev/cadrs", rev = "eb87c8359e16604ba04fb82a7ea882524ee785fe" }
 nalgebra = { version = "0.35", default-features = false, features = ["std"] }
+# The suite's numbers parsed to the nearest double (serde_json's default parse may land a ulp
+# off, and a face meant to lie in another's plane then crosses it by that much).
+serde_json = { version = "1", features = ["float_roundtrip"] }
