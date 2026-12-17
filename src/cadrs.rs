@@ -6,17 +6,17 @@ use std::f64::consts::TAU;
 use brep_protocol::{Kernel, Refusal, model, model::Primitive, profile};
 use cadrs_kernel::native::tol;
 use cadrs_kernel::{
-    Axis, BodyId, BodyKind, BoolOp, Bspline3, ChamferOpts, ChamferSpec, Curve2, DefaultKernel,
-    DistanceLocation, DistanceTarget, DraftSpec, EdgeId, Extent, FaceId, FaceInput, FilletLaw,
-    FilletProfile, FilletSize, FilletSpec, Kernel as _, KernelError, LoftEnd, LoftSection,
-    LoftSpec, Loop, Motion, OffsetSpec, OpResult, PathCurve, Plane, PointClass, Profile,
-    ProjVisibility, ProjectOptions, Region, RevolveSpec, ScrewSpec, ShellSpec, SlabSpec, SplitTool,
-    SweepControl, SweepLaw, SweepSpec, Tessellation, ThickenSpec, ViewFrame,
+    Axis, BodyId, BodyKind, BoolOp, Bspline3, ChamferMeasure, ChamferOpts, ChamferSpec, Curve2,
+    DefaultKernel, DistanceLocation, DistanceTarget, DraftSpec, EdgeId, Extent, FaceId, FaceInput,
+    FilletLaw, FilletProfile, FilletSize, FilletSpec, Kernel as _, KernelError, LoftEnd,
+    LoftSection, LoftSpec, Loop, Motion, OffsetSpec, OpResult, PathCurve, Plane, PointClass,
+    Profile, ProjVisibility, ProjectOptions, Region, RevolveSpec, ScrewSpec, ShellSpec, SlabSpec,
+    SplitTool, SweepControl, SweepLaw, SweepSpec, Tessellation, ThickenSpec, ViewFrame,
 };
 use nalgebra::{Matrix3, Point2, Point3, Unit, Vector3};
 
-/// netrondev/cadrs brep-conformance-3.0.2 at 028ba0e3, the `cadrs_kernel` rev in Cargo.toml.
-const VERSION: &str = "0.2.13-beta+028ba0e3";
+/// netrondev/cadrs brep-conformance-3.0.2 at 6a81a091, the `cadrs_kernel` rev in Cargo.toml.
+const VERSION: &str = "0.2.13-beta+6a81a091";
 
 /// The contract's linear tolerance ε, mm: a point names the edge or face within `10·ε` of it.
 const EPS: f64 = 1e-7;
@@ -935,6 +935,8 @@ impl Kernel for Cadrs {
             let opts = ChamferOpts {
                 overflow: false,
                 propagate: true,
+                // (The contract's distances are straight from the edge.)
+                measurement: ChamferMeasure::Straight,
                 ..ChamferOpts::new(ChamferSpec::EqualDistance(distance))
             };
             solid(k.chamfer_with(b, &ids, &opts))
@@ -969,6 +971,7 @@ impl Kernel for Cadrs {
             let opts = ChamferOpts {
                 overflow: false,
                 propagate: true,
+                measurement: ChamferMeasure::Straight,
                 ..ChamferOpts::new(ChamferSpec::TwoDistances(d1, d2)).first_on(f)
             };
             solid(k.chamfer_with(b, &e, &opts))
