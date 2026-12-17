@@ -8,6 +8,6 @@ publish = false
 
 [dependencies]
 brep-protocol = "2.0.1"
-# netrondev/cadrs main at 2bee903a (0.2.13-beta), with `VERSION` in src/cadrs.rs.
-cadrs_kernel = { git = "https://github.com/netrondev/cadrs", rev = "2bee903a5a49b83add4e0cc1424f75539eb5bb2c" }
+# netrondev/cadrs branch brep-conformance-3.0.2 at b7905464 (0.2.13-beta), with `VERSION` in src/cadrs.rs.
+cadrs_kernel = { git = "https://github.com/netrondev/cadrs", rev = "b790546493025664f730cb5bc05b6bed3e0ff8c2" }
 nalgebra = { version = "0.35", default-features = false, features = ["std"] }

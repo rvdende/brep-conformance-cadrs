@@ -15,8 +15,8 @@ use cadrs_kernel::{
 };
 use nalgebra::{Matrix3, Point2, Point3, Unit, Vector3};
 
-/// netrondev/cadrs main at 2bee903a, the `cadrs_kernel` rev in Cargo.toml.
-const VERSION: &str = "0.2.13-beta+2bee903a";
+/// netrondev/cadrs brep-conformance-3.0.2 at b7905464, the `cadrs_kernel` rev in Cargo.toml.
+const VERSION: &str = "0.2.13-beta+b7905464";
 
 /// The contract's linear tolerance ε, mm: a point names the edge or face within `10·ε` of it.
 const EPS: f64 = 1e-7;
@@ -242,7 +242,8 @@ fn edges_at(k: &DefaultKernel, b: BodyId, points: &[model::Vec3]) -> Result<Vec<
 }
 
 /// The face each point lies on. A point on an edge or a vertex is on several faces, and the
-/// kernel answers for one: the adapter does not choose.
+/// kernel answers for one: the adapter does not choose. A seam, where a closed face meets itself,
+/// is not an edge of the solid: a point there lies on that one face.
 fn faces_at(k: &DefaultKernel, b: BodyId, points: &[model::Vec3]) -> Result<Vec<FaceId>, Refusal> {
     points.iter().map(|&p| face_at(k, b, p)).collect()
 }
@@ -250,6 +251,16 @@ fn faces_at(k: &DefaultKernel, b: BodyId, points: &[model::Vec3]) -> Result<Vec<
 fn face_at(k: &DefaultKernel, b: BodyId, p: model::Vec3) -> Result<FaceId, Refusal> {
     match locate(k, b, p)? {
         DistanceLocation::Face(f, ..) => Ok(f),
+        DistanceLocation::Edge(e, _)
+            if let Some(f) = k
+                .edges(b)
+                .map_err(refusal)?
+                .into_iter()
+                .find(|i| i.id == e)
+                .and_then(|i| (i.faces[0] == i.faces[1]).then_some(i.faces[0]).flatten()) =>
+        {
+            Ok(f)
+        }
         _ => Err(Refusal::unsupported(format!(
             "{p:?} lies on an edge: the kernel names one face there"
         ))),
@@ -910,6 +921,7 @@ impl Kernel for Cadrs {
             let ids = edges_at(k, b, edges)?;
             let opts = ChamferOpts {
                 overflow: false,
+                propagate: true,
                 ..ChamferOpts::new(ChamferSpec::EqualDistance(distance))
             };
             solid(k.chamfer_with(b, &ids, &opts))
@@ -943,6 +955,7 @@ impl Kernel for Cadrs {
             let f = face_at(k, b, face)?;
             let opts = ChamferOpts {
                 overflow: false,
+                propagate: true,
                 ..ChamferOpts::new(ChamferSpec::TwoDistances(d1, d2)).first_on(f)
             };
             solid(k.chamfer_with(b, &e, &opts))
