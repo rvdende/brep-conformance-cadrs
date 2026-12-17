@@ -15,8 +15,8 @@ use cadrs_kernel::{
 };
 use nalgebra::{Matrix3, Point2, Point3, Unit, Vector3};
 
-/// netrondev/cadrs brep-conformance-3.0.2 at 6a81a091, the `cadrs_kernel` rev in Cargo.toml.
-const VERSION: &str = "0.2.13-beta+6a81a091";
+/// netrondev/cadrs brep-conformance-3.0.2 at 8777bde8, the `cadrs_kernel` rev in Cargo.toml.
+const VERSION: &str = "0.2.13-beta+8777bde8";
 
 /// The contract's linear tolerance ε, mm: a point names the edge or face within `10·ε` of it.
 const EPS: f64 = 1e-7;
