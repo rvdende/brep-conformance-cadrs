@@ -58,7 +58,7 @@ dependencies = [
 [[package]]
 name = "cadrs_kernel"
 version = "0.2.13-beta"
-source = "git+https://github.com/netrondev/cadrs?rev=b790546493025664f730cb5bc05b6bed3e0ff8c2#b790546493025664f730cb5bc05b6bed3e0ff8c2"
+source = "git+https://github.com/netrondev/cadrs?rev=028ba0e34e4d69a90eb998afdd08aca9b10de208#028ba0e34e4d69a90eb998afdd08aca9b10de208"
 dependencies = [
  "nalgebra",
  "rayon",

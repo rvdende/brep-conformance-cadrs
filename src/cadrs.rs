@@ -15,8 +15,8 @@ use cadrs_kernel::{
 };
 use nalgebra::{Matrix3, Point2, Point3, Unit, Vector3};
 
-/// netrondev/cadrs brep-conformance-3.0.2 at b7905464, the `cadrs_kernel` rev in Cargo.toml.
-const VERSION: &str = "0.2.13-beta+b7905464";
+/// netrondev/cadrs brep-conformance-3.0.2 at 028ba0e3, the `cadrs_kernel` rev in Cargo.toml.
+const VERSION: &str = "0.2.13-beta+028ba0e3";
 
 /// The contract's linear tolerance ε, mm: a point names the edge or face within `10·ε` of it.
 const EPS: f64 = 1e-7;
@@ -264,6 +264,15 @@ fn face_at(k: &DefaultKernel, b: BodyId, p: model::Vec3) -> Result<FaceId, Refus
         _ => Err(Refusal::unsupported(format!(
             "{p:?} lies on an edge: the kernel names one face there"
         ))),
+    }
+}
+
+/// A fillet whose ball rides a rim where a face beside its edge is narrower than it: the
+/// contract's rolling ball ([`FilletSpec::ride_rims`]).
+fn rolling(spec: FilletSpec) -> FilletSpec {
+    FilletSpec {
+        ride_rims: true,
+        ..spec
     }
 }
 
@@ -745,7 +754,9 @@ impl Kernel for Cadrs {
         let b = body(s)?;
         self.with(|k| {
             let ids = edges_at(k, b, edges)?;
-            solid(k.fillet(b, &ids, radius))
+            // (A ball rides a rim past a face narrower than the round, as the contract's rolling
+            // ball does.)
+            solid(k.fillet_with(b, &ids, &rolling(FilletSpec::radius(radius))))
         })
     }
 
@@ -762,6 +773,7 @@ impl Kernel for Cadrs {
             allow_overflow: true,
             profile: FilletProfile::Conic { rho },
             propagate: true,
+            ride_rims: true,
         };
         self.with(|k| {
             let ids = edges_at(k, b, edges)?;
@@ -784,6 +796,7 @@ impl Kernel for Cadrs {
                 center: Some(center),
             },
             propagate: true,
+            ride_rims: true,
         };
         self.with(|k| {
             let ids = edges_at(k, b, edges)?;
@@ -801,7 +814,7 @@ impl Kernel for Cadrs {
         let b = body(s)?;
         self.with(|k| {
             let ids = edges_at(k, b, edges)?;
-            solid(k.fillet_setback(b, &ids, &FilletSpec::radius(radius), setback))
+            solid(k.fillet_setback(b, &ids, &rolling(FilletSpec::radius(radius)), setback))
         })
     }
 
@@ -815,7 +828,7 @@ impl Kernel for Cadrs {
         let b = body(s)?;
         let spec = FilletSpec {
             profile: FilletProfile::Thumbweight { center: None },
-            ..FilletSpec::radius(radius)
+            ..rolling(FilletSpec::radius(radius))
         };
         self.with(|k| {
             let ids = edges_at(k, b, edges)?;
