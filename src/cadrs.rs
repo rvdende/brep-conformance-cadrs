@@ -114,6 +114,104 @@ fn xy(f: &model::Frame) -> Result<Plane, Refusal> {
     })
 }
 
+/// The product of two polynomials in Bernstein form.
+fn bernstein_product(p: &[f64], q: &[f64]) -> Vec<f64> {
+    let choose = |n: usize, k: usize| -> f64 {
+        (0..k).fold(1.0, |c, i| c * (n - i) as f64 / (i + 1) as f64)
+    };
+    let (dp, dq) = (p.len() - 1, q.len() - 1);
+    (0..=dp + dq)
+        .map(|k| {
+            let mut c = 0.0;
+            for i in k.saturating_sub(dq)..=k.min(dp) {
+                c += choose(dp, i) * choose(dq, k - i) * p[i] * q[k - i];
+            }
+            c / choose(dp + dq, k)
+        })
+        .collect()
+}
+
+/// The suite's G^n blend section exactly, as the rational spline it is. With `m` the order plus
+/// one, its legs' weights are `α = (1 − w)·t̄^(m+1) / (D·(1 − w + wt))` and
+/// `β = (1 − w)·t^(m+1) / (D·(1 − wt))`, `D = t̄^m + t^m`. Over the common denominator
+/// `W = D·(1 − w + wt)·(1 − wt)` the point is a polynomial of degree `m + 2` over `W`: a rational
+/// Bézier curve. Its weights, `W`'s Bernstein coefficients, are positive or zero for `w < 1` (zero
+/// inside where `m > 3`); cut at its middle, each half's are positive. So two pieces of one
+/// spline, its knot at ½ (the suite's parameter throughout).
+fn gn_section(
+    a: [f64; 2],
+    apex: [f64; 2],
+    b: [f64; 2],
+    order: u32,
+    w: f64,
+) -> Result<Curve2, Refusal> {
+    if !(w < 1.0) || !w.is_finite() || order == 0 {
+        return Err(Refusal::unsupported(
+            "a blend section with thumbweight of 1 or more: the kernel's splines take positive weights",
+        ));
+    }
+    let m = order as usize + 1;
+    let mut d = vec![0.0; m + 1];
+    (d[0], d[m]) = (1.0, 1.0);
+    let (d1, d2) = ([1.0 - w, 1.0], [1.0, 1.0 - w]);
+    let weight = bernstein_product(&bernstein_product(&d, &d1), &d2);
+    let mut lead = vec![0.0; m + 2];
+    lead[0] = 1.0 - w;
+    let mut trail = vec![0.0; m + 2];
+    trail[m + 1] = 1.0 - w;
+    let (la, lb) = (
+        bernstein_product(&lead, &d2),
+        bernstein_product(&trail, &d1),
+    );
+    // Homogeneous points (x·W, y·W, W).
+    let hom: Vec<[f64; 3]> = (0..weight.len())
+        .map(|k| {
+            let at = |c: usize| {
+                apex[c] * weight[k] + la[k] * (a[c] - apex[c]) + lb[k] * (b[c] - apex[c])
+            };
+            [at(0), at(1), weight[k]]
+        })
+        .collect();
+    // de Casteljau at ½: the left half's points down the left side, the right's up the right.
+    let p = hom.len() - 1;
+    let mut rows = hom.clone();
+    let (mut left, mut right) = (vec![rows[0]], vec![rows[p]]);
+    for r in 1..=p {
+        rows = rows
+            .windows(2)
+            .map(|x| [0, 1, 2].map(|c| 0.5 * (x[0][c] + x[1][c])))
+            .collect();
+        left.push(rows[0]);
+        right.push(rows[rows.len() - 1]);
+        let _ = r;
+    }
+    right.reverse();
+    let all: Vec<[f64; 3]> = left.iter().chain(&right[1..]).copied().collect();
+    let mut poles: Vec<Point2<f64>> = all
+        .iter()
+        .map(|h| Point2::new(h[0] / h[2], h[1] / h[2]))
+        .collect();
+    let weights: Vec<f64> = all.iter().map(|h| h[2]).collect();
+    if weights.iter().any(|x| !(*x > 0.0)) {
+        return Err(Refusal::unsupported(
+            "a blend section whose spline has a weight that is not positive",
+        ));
+    }
+    // (Its ends exactly the legs' ends.)
+    let n = poles.len();
+    (poles[0], poles[n - 1]) = (pt2(a), pt2(b));
+    let mut knots = vec![0.0; p + 1];
+    knots.extend(std::iter::repeat_n(0.5, p));
+    knots.extend(std::iter::repeat_n(1.0, p + 1));
+    Ok(Curve2::Spline {
+        degree: p,
+        knots,
+        poles,
+        weights,
+        source: None,
+    })
+}
+
 /// One of the suite's segments as the kernel's curve.
 fn curve(s: &profile::Seg) -> Result<Curve2, Refusal> {
     Ok(match *s {
@@ -161,11 +259,13 @@ fn curve(s: &profile::Seg) -> Result<Curve2, Refusal> {
             weights: vec![1.0, w, 1.0],
             source: None,
         },
-        profile::Seg::Gn { .. } => {
-            return Err(Refusal::unsupported(
-                "a blend-section segment: the kernel's sketches have no such curve",
-            ));
-        }
+        profile::Seg::Gn {
+            a,
+            apex,
+            b,
+            order,
+            w,
+        } => gn_section(a, apex, b, order, w)?,
         _ => {
             return Err(Refusal::unsupported(
                 "a profile segment newer than this adapter: the kernel has no such curve here",
