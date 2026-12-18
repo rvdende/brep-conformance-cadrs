@@ -15,8 +15,8 @@ use cadrs_kernel::{
 };
 use nalgebra::{Matrix3, Point2, Point3, Unit, Vector3};
 
-/// netrondev/cadrs brep-conformance-3.0.2 at eb87c835, the `cadrs_kernel` rev in Cargo.toml.
-const VERSION: &str = "0.2.13-beta+eb87c835";
+/// netrondev/cadrs brep-conformance-3.0.2 at e433dce3, the `cadrs_kernel` rev in Cargo.toml.
+const VERSION: &str = "0.2.13-beta+e433dce3";
 
 /// The contract's linear tolerance ε, mm: a point names the edge or face within `10·ε` of it.
 const EPS: f64 = 1e-7;
@@ -872,10 +872,7 @@ impl Kernel for Cadrs {
             for (edge, &r) in edges_at(k, b, edges)?.into_iter().zip(radii) {
                 for e in k.tangent_chain(b, edge).map_err(refusal)? {
                     if !laws.iter().any(|l| l.edge == e) {
-                        laws.push(FilletLaw {
-                            edge: e,
-                            radii: vec![(0.0, r), (1.0, r)],
-                        });
+                        laws.push(FilletLaw::linear(e, vec![(0.0, r), (1.0, r)]));
                     }
                 }
             }
@@ -907,7 +904,9 @@ impl Kernel for Cadrs {
             } else {
                 vec![(0.0, r_to), (1.0, r_from)]
             };
-            solid(k.fillet_variable(b, &[FilletLaw { edge: e, radii }], true))
+            // (The contract's radius changes evenly with length along the edge.)
+            let law = FilletLaw::linear(e, radii).along_length();
+            solid(k.fillet_variable(b, &[law], true))
         })
     }
 
