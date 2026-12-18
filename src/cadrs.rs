@@ -277,11 +277,25 @@ fn curve(s: &profile::Seg) -> Result<Curve2, Refusal> {
 /// The suite's profile on `plane` as the kernel's: one region, the first loop its outline and the
 /// rest its holes.
 fn sketch(plane: Plane, p: &profile::Profile) -> Result<Profile, Refusal> {
-    let mut loops = p.loops.iter().map(|l| {
-        Ok(Loop {
-            curves: l.iter().map(curve).collect::<Result<_, Refusal>>()?,
-        })
-    });
+    // The loops come in any order: the outer one is the one bounding the most area, the rest its
+    // holes (a loft's sections list the hole first in every other section).
+    let enclosed = |l: &Vec<profile::Seg>| {
+        profile::Profile {
+            loops: vec![l.clone()],
+        }
+        .area()
+        .abs()
+    };
+    let first = (0..p.loops.len())
+        .max_by(|&i, &j| enclosed(&p.loops[i]).total_cmp(&enclosed(&p.loops[j])))
+        .ok_or_else(|| Refusal::invalid("a profile with no loop"))?;
+    let mut loops = std::iter::once(&p.loops[first])
+        .chain(p.loops.iter().enumerate().filter(|(i, _)| *i != first).map(|(_, l)| l))
+        .map(|l| {
+            Ok(Loop {
+                curves: l.iter().map(curve).collect::<Result<_, Refusal>>()?,
+            })
+        });
     let outer = loops
         .next()
         .ok_or_else(|| Refusal::invalid("a profile with no loop"))??;
